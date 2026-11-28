@@ -20,10 +20,14 @@ import {
   TareoMovimiento,
   TipoMovimiento,
 } from './entities/tareo-movimiento.entity.js';
-import { Trabajador } from './entities/trabajador.entity.js';
+import { TipoTrabajador, Trabajador } from './entities/trabajador.entity.js';
 import { VoucherTareo } from './entities/voucher-tareo.entity.js';
 import { StorageService } from '../../services/storage/storage.service.js';
 import { PrestamosService } from './prestamos.service.js';
+import {
+  Asistencia,
+  EstadoAsistencia,
+} from './asistencia/entities/asistencia.entity.js';
 
 /** Voucher en foto o PDF, hasta 10 MB; máximo 3 por semana de cada trabajador. */
 export const TIPOS_VOUCHER = {
@@ -110,6 +114,8 @@ export class TareoService {
     private readonly vouchers: Repository<VoucherTareo>,
     private readonly storage: StorageService,
     private readonly prestamos: PrestamosService,
+    @InjectRepository(Asistencia)
+    private readonly asistencias: Repository<Asistencia>,
   ) {}
 
   /** La semana completa: sus 7 fechas, las filas y los totales. */
@@ -140,8 +146,37 @@ export class TareoService {
       [...new Set(filas.map((f) => f.trabajadorId))],
       filas.map((f) => f.id),
     );
+    // Lo que marcaron en Asistencia esta semana: sirve para sugerir las X del tareo.
+    const fechas = Array.from({ length: 7 }, (_, i) => sumarDias(semana, i));
+    const asistidos = await this.asistencias.find({
+      where: {
+        fecha: Between(fechas[0], fechas[6]),
+        estado: EstadoAsistencia.AS,
+      },
+      relations: { trabajador: true },
+    });
+    const diasAsistidos = (trabajadorId: string) =>
+      fechas.map((d) =>
+        asistidos.some((a) => a.trabajadorId === trabajadorId && a.fecha === d),
+      );
+    const enTareo = new Set(filas.map((f) => f.trabajadorId));
+    const asistieronSinFila = [
+      ...new Map(
+        asistidos
+          .filter((a) => !enTareo.has(a.trabajadorId) && a.trabajador?.activo)
+          .map((a) => [a.trabajadorId, a.trabajador!]),
+      ).values(),
+    ]
+      .filter((t) => t.tipo === TipoTrabajador.JORNAL)
+      .map((t) => ({
+        id: t.id,
+        nombres: t.nombres,
+        dias: diasAsistidos(t.id),
+      }));
     const calculadas = filas.map((f) => ({
       ...calcularFila(f),
+      // Días que marcó asistencia (AS), domingo a sábado.
+      asistencia: diasAsistidos(f.trabajadorId),
       vouchers: enlaces
         .filter((v) => v.filaId === f.id)
         .map(({ filaId: _f, ...v }) => v),
@@ -173,6 +208,7 @@ export class TareoService {
       semana,
       fechas: Array.from({ length: 7 }, (_, i) => sumarDias(semana, i)),
       filas: calculadas,
+      asistieronSinFila,
       totales: {
         trabajadores: calculadas.length,
         dias: calculadas.reduce((s, f) => s + f.totalDias, 0),

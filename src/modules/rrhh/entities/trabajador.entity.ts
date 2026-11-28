@@ -8,6 +8,13 @@ export enum TipoTrabajador {
   FIJO = 'FIJO',
 }
 
+/** Régimen con que figura en el registro de asistencia (columna TIPO de la plantilla). */
+export enum RegimenTrabajador {
+  PLANILLA = 'PLANILLA',
+  RH = 'RH',
+  TECNICO = 'TECNICO',
+}
+
 /** Cada cuánto se paga el sueldo del personal fijo. */
 export enum PeriodicidadSueldo {
   QUINCENAL = 'QUINCENAL',
@@ -27,6 +34,14 @@ export class Trabajador extends EntidadBase {
   /** DNI de 8 dígitos (o carné de extranjería). Único si se indica. */
   @Column({ type: 'varchar', length: 12, nullable: true, unique: true })
   dni: string | null;
+
+  /** Código del registro de asistencia: E001, T001… Único si se indica. */
+  @Column({ type: 'varchar', length: 10, nullable: true, unique: true })
+  codigo: string | null;
+
+  /** Planilla, RH (recibo por honorarios) o técnico. */
+  @Column({ type: 'enum', enum: RegimenTrabajador, nullable: true })
+  regimen: RegimenTrabajador | null;
 
   /** Cargo habitual (TÉCNICO, TORRERO, CHOFER…); en cada semana del tareo se puede cambiar. */
   @Column({ type: 'varchar', length: 60 })

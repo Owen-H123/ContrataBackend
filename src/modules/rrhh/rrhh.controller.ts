@@ -58,6 +58,8 @@ import {
   seguimientoSchema,
   type SubirVoucherDto,
   subirVoucherSchema,
+  type CrearAccesoDto,
+  crearAccesoSchema,
 } from './dto/rrhh.schema.js';
 import { PersonalService } from './personal.service.js';
 import { SueldosFijosService } from './sueldos-fijos.service.js';
@@ -91,6 +93,15 @@ export class RrhhController {
     @Body({ schema: crearTrabajadorSchema }) dto: CrearTrabajadorDto,
   ) {
     return this.personal.crear(dto);
+  }
+
+  /** Crea su usuario para marcar asistencia (su DNI, rol Personal). */
+  @Post('personal/:id/acceso')
+  crearAcceso(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: crearAccesoSchema }) dto: CrearAccesoDto,
+  ) {
+    return this.personal.crearAcceso(id, dto.password);
   }
 
   @Patch('personal/:id')
