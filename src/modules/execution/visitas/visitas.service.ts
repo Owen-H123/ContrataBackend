@@ -500,8 +500,10 @@ export class VisitasService {
     const hallazgoId = dto.hallazgoId
       ? (await this.exigirHallazgo(visita.id, dto.hallazgoId)).id
       : null;
+    // Solo cuentan las confirmadas: una subida fallida (señal caída) no ocupa cupo.
     const enGrupo = await this.fotos.countBy({
       visitaId: visita.id,
+      confirmada: true,
       seccion: dto.seccion,
       ...(hallazgoId && { hallazgoId }),
     });
