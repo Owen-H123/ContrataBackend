@@ -16,7 +16,10 @@ const HASH_SENUELO = bcrypt.hashSync(crypto.randomUUID(), 12);
 
 export interface SesionDto {
   accessToken: string;
-  usuario: Pick<Usuario, 'id' | 'nombre' | 'usuario' | 'rol' | 'permisos'>;
+  usuario: Pick<
+    Usuario,
+    'id' | 'nombre' | 'usuario' | 'rol' | 'permisos' | 'trabajadorId'
+  >;
 }
 
 @Injectable()
@@ -57,6 +60,7 @@ export class AuthService {
         usuario: usuario.usuario,
         rol: usuario.rol,
         permisos: usuario.permisos ?? [],
+        trabajadorId: usuario.trabajadorId ?? null,
       },
     };
   }
@@ -72,6 +76,7 @@ export class AuthService {
       usuario: usuario.usuario,
       rol: usuario.rol,
       permisos: usuario.permisos ?? [],
+      trabajadorId: usuario.trabajadorId ?? null,
     };
   }
 

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcryptjs';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { Rol } from '../../../shared/enums/rol.enum.js';
 import type {
   ActualizarUsuarioDto,
@@ -24,6 +24,30 @@ export class UsuariosService {
 
   listar(): Promise<Usuario[]> {
     return this.usuarios.find({ order: { nombre: 'ASC' } });
+  }
+
+  /** Usuario enlazado a una ficha de personal, si lo hay. */
+  deTrabajador(trabajadorId: string): Promise<Usuario | null> {
+    return this.usuarios.findOneBy({ trabajadorId });
+  }
+
+  /** Usuarios enlazados a estas fichas (para mostrar quién tiene acceso). */
+  deTrabajadores(ids: string[]): Promise<Usuario[]> {
+    return ids.length
+      ? this.usuarios.findBy({ trabajadorId: In(ids) })
+      : Promise.resolve([]);
+  }
+
+  /** Una ficha solo puede estar enlazada a un usuario. */
+  private async exigirFichaLibre(trabajadorId: string, salvo?: string) {
+    const otro = await this.usuarios.findOneBy({
+      trabajadorId,
+      ...(salvo ? { id: Not(salvo) } : {}),
+    });
+    if (otro)
+      throw new ConflictException(
+        `Esa ficha ya es del usuario «${otro.usuario}»`,
+      );
   }
 
   async obtener(id: string): Promise<Usuario> {
@@ -78,12 +102,14 @@ export class UsuariosService {
     if (await this.usuarios.existsBy({ usuario: dto.usuario })) {
       throw new ConflictException('Ese nombre de usuario ya está en uso');
     }
+    if (dto.trabajadorId) await this.exigirFichaLibre(dto.trabajadorId);
     const { id } = await this.usuarios.save(
       this.usuarios.create({
         nombre: dto.nombre,
         usuario: dto.usuario,
         rol: dto.rol,
         permisos: dto.permisos ?? [],
+        trabajadorId: dto.trabajadorId ?? null,
         passwordHash: await bcrypt.hash(dto.password, RONDAS_HASH),
       }),
     );
@@ -93,6 +119,7 @@ export class UsuariosService {
   async actualizar(id: string, dto: ActualizarUsuarioDto): Promise<Usuario> {
     const usuario = await this.obtener(id);
     await this.evitarQuedarSinAdmin(usuario, dto);
+    if (dto.trabajadorId) await this.exigirFichaLibre(dto.trabajadorId, id);
     const { password, ...cambios } = dto;
     Object.assign(usuario, cambios);
     if (password)
