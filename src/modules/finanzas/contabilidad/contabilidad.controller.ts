@@ -36,8 +36,14 @@ import {
   pagoSchema,
 } from './dto/contabilidad.schema.js';
 
-/** Contabilidad: comprobantes de venta y de compra, con sus cobros y pagos. */
-@Roles(Rol.ADMIN)
+/** Solo el administrador ve lo que se pagó en planilla y sueldos. */
+const verSueldos = (u: UsuarioAutenticado) => u.rol === Rol.ADMIN;
+
+/**
+ * Contabilidad: comprobantes de venta y de compra, con sus cobros y pagos. La usan el
+ * administrador y el supervisor; al supervisor no le llegan los pagos de planilla ni sueldos.
+ */
+@Roles(Rol.ADMIN, Rol.SUPERVISOR)
 @Controller('contabilidad')
 export class ContabilidadController {
   constructor(
@@ -47,19 +53,29 @@ export class ContabilidadController {
 
   /** Todos los pagos del mes: planilla, sueldos, solicitudes y proveedores. */
   @Get('pagos')
-  pagos(@Query({ schema: mesSchema }) q: MesDto) {
-    return this.reportes.pagos(q.mes);
+  pagos(
+    @Query({ schema: mesSchema }) q: MesDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.reportes.pagos(q.mes, verSueldos(usuario));
   }
 
   @Get('panel')
-  panel(@Query({ schema: mesSchema }) q: MesDto) {
-    return this.reportes.panel(q.mes);
+  panel(
+    @Query({ schema: mesSchema }) q: MesDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.reportes.panel(q.mes, verSueldos(usuario));
   }
 
   /** Excel del mes para el contador. */
   @Get('excel')
-  async excel(@Query({ schema: mesSchema }) q: MesDto, @Res() res: Response) {
-    const archivo = await this.reportes.excel(q.mes);
+  async excel(
+    @Query({ schema: mesSchema }) q: MesDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
+    @Res() res: Response,
+  ) {
+    const archivo = await this.reportes.excel(q.mes, verSueldos(usuario));
     res.set({
       'Content-Type':
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

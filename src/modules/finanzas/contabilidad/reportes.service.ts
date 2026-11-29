@@ -123,8 +123,14 @@ export class ReportesService {
       p.archivos = enlaces.filter((_, i) => todos[i].padre === p.id);
   }
 
-  /** Todo lo que RYSCOM pagó en el mes: planilla, sueldos, solicitudes y proveedores. */
-  async pagos(mes: string): Promise<{
+  /**
+   * Todo lo que RYSCOM pagó en el mes: planilla, sueldos, solicitudes y proveedores.
+   * Sin `verSueldos` (quien no es administrador) se quitan la planilla y los sueldos.
+   */
+  async pagos(
+    mes: string,
+    verSueldos = true,
+  ): Promise<{
     pagos: PagoUnificado[];
     totales: Record<OrigenPago | 'TOTAL', number>;
   }> {
@@ -226,7 +232,12 @@ export class ReportesService {
           : p.comprobante!.centroCosto,
         comprobante: `${p.comprobante!.serie}-${p.comprobante!.numero}`,
       })),
-    ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+    ]
+      .filter(
+        (p) =>
+          verSueldos || (p.origen !== 'TAREO' && p.origen !== 'SUELDO_FIJO'),
+      )
+      .sort((a, b) => b.fecha.localeCompare(a.fecha));
     await this.adjuntar(pagos);
 
     const suma = (o?: OrigenPago) =>
@@ -248,7 +259,7 @@ export class ReportesService {
   }
 
   /** Lo que Summer necesita ver de un vistazo, para el mes y lo pendiente a la fecha. */
-  async panel(mes: string) {
+  async panel(mes: string, verSueldos = true) {
     const [ventas, compras, cobrosMes, trabajosPendientes, pagosMes] =
       await Promise.all([
         this.comprobantes.find({
@@ -271,7 +282,7 @@ export class ReportesService {
             etapa: In([EtapaTrabajo.EJECUTADO, EtapaTrabajo.ACTA]),
           },
         }),
-        this.pagos(mes),
+        this.pagos(mes, verSueldos),
       ]);
     const v = ventas.map(calcularComprobante);
     const c = compras.map(calcularComprobante);
@@ -319,9 +330,10 @@ export class ReportesService {
           .map(([categoria, monto]) => ({ categoria, monto }))
           .sort((a, b) => b.monto - a.monto),
         pagos: pagosMes.totales,
-        planilla: redondear2(
-          pagosMes.totales.TAREO + pagosMes.totales.SUELDO_FIJO,
-        ),
+        // null: quien no es administrador no ve cuánto se pagó en planilla.
+        planilla: verSueldos
+          ? redondear2(pagosMes.totales.TAREO + pagosMes.totales.SUELDO_FIJO)
+          : null,
       },
       porTrabajo: await this.porTrabajo(mes.slice(0, 4)),
     };
@@ -382,7 +394,7 @@ export class ReportesService {
   }
 
   /** Excel del mes para el contador: registro de ventas, de compras y todos los pagos. */
-  async excel(mes: string) {
+  async excel(mes: string, verSueldos = true) {
     const [ventas, compras, pagos] = await Promise.all([
       this.comprobantes.find({
         where: { tipo: TipoComprobante.VENTA },
@@ -394,7 +406,7 @@ export class ReportesService {
         relations: { pagos: true, trabajo: { sitio: true } },
         order: { fechaEmision: 'ASC' },
       }),
-      this.pagos(mes),
+      this.pagos(mes, verSueldos),
     ]);
     const libro = new ExcelJS.Workbook();
     libro.creator = 'Contrata RYSCOM';

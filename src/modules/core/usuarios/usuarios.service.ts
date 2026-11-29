@@ -1,11 +1,14 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcryptjs';
 import { In, Not, Repository } from 'typeorm';
+import type { UsuarioAutenticado } from '../../../core/auth/types/usuario-autenticado.js';
+import { Permiso } from '../../../shared/enums/permiso.enum.js';
 import { Rol } from '../../../shared/enums/rol.enum.js';
 import type {
   ActualizarUsuarioDto,
@@ -14,6 +17,35 @@ import type {
 import { Usuario } from './entities/usuario.entity.js';
 
 const RONDAS_HASH = 12;
+
+/** Permisos de dinero que solo da el administrador: aprobar y abonar. */
+const PERMISOS_DE_PAGO = [Permiso.APROBAR_DINERO, Permiso.ABONAR_DINERO];
+
+/**
+ * Lo que un supervisor no puede hacer con los usuarios: crear o editar administradores,
+ * convertir a alguien en administrador, ni dar o quitar los permisos de aprobar o abonar
+ * dinero. Así no puede darse a sí mismo (ni a otros) más poder del que tiene.
+ */
+export function limiteSupervisor(
+  actor: Pick<UsuarioAutenticado, 'rol'>,
+  objetivo: Pick<Usuario, 'rol' | 'permisos'> | null,
+  dto: { rol?: Rol; permisos?: Permiso[] },
+): string | null {
+  if (actor.rol === Rol.ADMIN) return null;
+  if (objetivo?.rol === Rol.ADMIN)
+    return 'Solo un administrador puede editar a otro administrador';
+  if (dto.rol === Rol.ADMIN)
+    return 'Solo un administrador puede dar el rol de administrador';
+  if (dto.permisos) {
+    const antes = objetivo?.permisos ?? [];
+    const cambia = PERMISOS_DE_PAGO.some(
+      (p) => dto.permisos!.includes(p) !== antes.includes(p),
+    );
+    if (cambia)
+      return 'Solo un administrador da o quita los permisos de aprobar y abonar dinero';
+  }
+  return null;
+}
 
 @Injectable()
 export class UsuariosService {
@@ -24,6 +56,16 @@ export class UsuariosService {
 
   listar(): Promise<Usuario[]> {
     return this.usuarios.find({ order: { nombre: 'ASC' } });
+  }
+
+  /** Rechaza lo que el supervisor no puede hacer con un usuario (ver `limiteSupervisor`). */
+  exigirPuedeGestionar(
+    actor: UsuarioAutenticado,
+    objetivo: Usuario | null,
+    dto: { rol?: Rol; permisos?: Permiso[] },
+  ): void {
+    const motivo = limiteSupervisor(actor, objetivo, dto);
+    if (motivo) throw new ForbiddenException(motivo);
   }
 
   /** Usuario enlazado a una ficha de personal, si lo hay. */

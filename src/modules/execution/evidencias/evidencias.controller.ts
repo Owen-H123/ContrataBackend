@@ -34,7 +34,7 @@ import { EvidenciasService } from './evidencias.service.js';
 export class EvidenciasController {
   constructor(private readonly evidencias: EvidenciasService) {}
 
-  @Roles(Rol.ADMIN, Rol.TECNICO)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR, Rol.TECNICO)
   @Post('evidencias')
   solicitarSubida(
     @Param('id', { schema: idSchema }) id: string,
@@ -44,7 +44,7 @@ export class EvidenciasController {
     return this.evidencias.solicitarSubida(id, dto, usuario);
   }
 
-  @Roles(Rol.ADMIN, Rol.TECNICO)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR, Rol.TECNICO)
   @Post('evidencias/:evidenciaId/confirmar')
   @HttpCode(HttpStatus.OK)
   confirmar(
@@ -55,7 +55,7 @@ export class EvidenciasController {
     return this.evidencias.confirmar(id, evidenciaId, usuario);
   }
 
-  @Roles(Rol.ADMIN, Rol.TECNICO)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR, Rol.TECNICO)
   @Patch('evidencias/:evidenciaId')
   editar(
     @Param('id', { schema: idSchema }) id: string,
@@ -67,7 +67,7 @@ export class EvidenciasController {
   }
 
   /** Quita la foto del informe; el archivo se conserva. */
-  @Roles(Rol.ADMIN, Rol.TECNICO)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR, Rol.TECNICO)
   @Delete('evidencias/:evidenciaId')
   @HttpCode(HttpStatus.NO_CONTENT)
   ocultar(
@@ -79,7 +79,7 @@ export class EvidenciasController {
   }
 
   /** Borra para siempre una foto ya descartada, con su archivo (solo ADMIN). */
-  @Roles(Rol.ADMIN)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR)
   @Delete('evidencias/:evidenciaId/definitivo')
   @HttpCode(HttpStatus.NO_CONTENT)
   eliminarDescartada(
@@ -91,7 +91,7 @@ export class EvidenciasController {
   }
 
   /** Devuelve al informe una foto descartada (solo ADMIN). */
-  @Roles(Rol.ADMIN)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR)
   @Post('evidencias/:evidenciaId/restaurar')
   @HttpCode(HttpStatus.OK)
   restaurar(
