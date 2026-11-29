@@ -178,7 +178,11 @@ export class OrdenesCompraService {
       throw new ConflictException('La orden necesita al menos un ítem');
     }
     await this.exigirSinEvidencias(item, 'quitar');
-    await this.items.remove(item);
+    // Las subidas que nunca se confirmaron (señal caída) son reservas sin foto: se van con el ítem.
+    await this.items.manager.transaction(async (em) => {
+      await em.delete(Evidencia, { itemId: item.id, confirmada: false });
+      await em.remove(item);
+    });
     return this.obtener(ordenId);
   }
 
@@ -191,9 +195,10 @@ export class OrdenesCompraService {
     accion: string,
   ): Promise<void> {
     const em = this.items.manager;
-    if (await em.existsBy(Evidencia, { itemId: item.id })) {
+    // Solo cuentan las fotos confirmadas (visibles o descartadas), no las subidas fallidas.
+    if (await em.existsBy(Evidencia, { itemId: item.id, confirmada: true })) {
       throw new ConflictException(
-        `La actividad ${item.posicion} ya tiene fotos; no se puede ${accion}`,
+        `La actividad ${item.posicion} ya tiene fotos (también cuentan las descartadas); no se puede ${accion}`,
       );
     }
     const tieneInforme = await em.existsBy(Informe, {
