@@ -1,7 +1,8 @@
-import { Column, Entity } from 'typeorm';
+import { Column, Entity, JoinColumn, OneToOne, type Relation } from 'typeorm';
 import { EntidadBase } from '../../../../shared/entities/base.entity.js';
 import { Permiso } from '../../../../shared/enums/permiso.enum.js';
 import { Rol } from '../../../../shared/enums/rol.enum.js';
+import { Trabajador } from '../../../rrhh/entities/trabajador.entity.js';
 
 @Entity('usuarios')
 export class Usuario extends EntidadBase {
@@ -25,4 +26,12 @@ export class Usuario extends EntidadBase {
   /** Permisos sueltos, aparte del rol (p. ej. pedir, aprobar o abonar dinero). */
   @Column({ type: 'enum', enum: Permiso, array: true, default: '{}' })
   permisos: Permiso[];
+
+  /** Su ficha en Personal: con ella marca asistencia. Una ficha, un usuario. */
+  @Column({ name: 'trabajador_id', type: 'uuid', nullable: true, unique: true })
+  trabajadorId: string | null;
+
+  @OneToOne(() => Trabajador, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'trabajador_id' })
+  trabajador?: Relation<Trabajador>;
 }

@@ -77,7 +77,7 @@ export class InformesController {
     return this.informes.asignarTecnicos(id, dto, usuario);
   }
 
-  @Roles(Rol.ADMIN, Rol.TECNICO)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR, Rol.TECNICO)
   @Patch(':id/ubicacion')
   registrarUbicacion(
     @Param('id', { schema: idSchema }) id: string,
@@ -88,7 +88,7 @@ export class InformesController {
   }
 
   /** Da por terminada la ejecución. 409 con `detalles` si falta algo. */
-  @Roles(Rol.ADMIN, Rol.TECNICO)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR, Rol.TECNICO)
   @Post(':id/finalizar')
   @HttpCode(HttpStatus.OK)
   finalizar(
@@ -99,7 +99,7 @@ export class InformesController {
   }
 
   /** Vuelve a abrir la ejecución (para seguir cargando fotos o ítems). */
-  @Roles(Rol.ADMIN)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR)
   @Post(':id/reabrir')
   @HttpCode(HttpStatus.OK)
   reabrir(
@@ -111,7 +111,7 @@ export class InformesController {
   }
 
   /** Elimina un informe creado por error. 409 si ya tiene fotos. */
-  @Roles(Rol.ADMIN)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   eliminar(

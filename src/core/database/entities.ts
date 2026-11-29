@@ -27,6 +27,9 @@ import { TareoMovimiento } from '../../modules/rrhh/entities/tareo-movimiento.en
 import { VoucherTareo } from '../../modules/rrhh/entities/voucher-tareo.entity.js';
 import { SolicitudDinero } from '../../modules/finanzas/solicitudes/entities/solicitud-dinero.entity.js';
 import { ArchivoSolicitud } from '../../modules/finanzas/solicitudes/entities/archivo-solicitud.entity.js';
+import { Asistencia } from '../../modules/rrhh/asistencia/entities/asistencia.entity.js';
+import { CambioAsistencia } from '../../modules/rrhh/asistencia/entities/cambio-asistencia.entity.js';
+import { Feriado } from '../../modules/rrhh/asistencia/entities/feriado.entity.js';
 
 /**
  * Lista única de entidades. La usan la aplicación y la línea de comandos de
@@ -35,6 +38,9 @@ import { ArchivoSolicitud } from '../../modules/finanzas/solicitudes/entities/ar
 export const entities = [
   Usuario,
   Notificacion,
+  Asistencia,
+  CambioAsistencia,
+  Feriado,
   Cliente,
   Sitio,
   OrdenCompra,

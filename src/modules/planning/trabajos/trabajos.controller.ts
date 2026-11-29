@@ -28,7 +28,7 @@ import {
 import { TrabajosService } from './trabajos.service.js';
 
 /** Seguimiento de trabajos (antes, el Excel «Control SDP»). Por ahora, el administrador. */
-@Roles(Rol.ADMIN)
+@Roles(Rol.ADMIN, Rol.SUPERVISOR)
 @Controller('trabajos')
 export class TrabajosController {
   constructor(private readonly trabajos: TrabajosService) {}

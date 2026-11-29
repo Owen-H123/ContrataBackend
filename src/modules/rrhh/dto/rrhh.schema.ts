@@ -7,6 +7,7 @@ import {
 } from '../entities/tareo-movimiento.entity.js';
 import {
   PeriodicidadSueldo,
+  RegimenTrabajador,
   TipoTrabajador,
 } from '../entities/trabajador.entity.js';
 
@@ -37,6 +38,16 @@ const trabajadorBase = z.object({
     .optional()
     .or(z.literal('').transform(() => null)),
   cargo: z.string().trim().toUpperCase().min(2, 'Escribe el cargo').max(60),
+  // Código del registro de asistencia (E001, T001…). Vacío = sin código.
+  codigo: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{1,3}\d{1,6}$/, 'Usa letras y números, como E001 o T001')
+    .nullable()
+    .optional()
+    .or(z.literal('').transform(() => null)),
+  regimen: z.enum(RegimenTrabajador).nullable().optional(),
   tipo: z.enum(TipoTrabajador),
   pagoDia: monto.nullable().optional(),
   sueldo: monto.nullable().optional(),
@@ -86,6 +97,12 @@ export const actualizarTrabajadorSchema = reglasPago(
 export type ActualizarTrabajadorDto = z.infer<
   typeof actualizarTrabajadorSchema
 >;
+
+/** Contraseña inicial del usuario con que el trabajador marca asistencia. */
+export const crearAccesoSchema = z.object({
+  password: z.string().min(8, 'Mínimo 8 caracteres').max(72),
+});
+export type CrearAccesoDto = z.infer<typeof crearAccesoSchema>;
 
 export const filtrosPersonalSchema = z.object({
   q: z.string().trim().min(1).max(60).optional(),

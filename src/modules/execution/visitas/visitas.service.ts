@@ -768,9 +768,13 @@ export class VisitasService {
   ): Promise<FotoVisita> {
     const foto = await this.fotos.findOneBy({ id: fotoId, visitaId });
     if (!foto) throw new NotFoundException('La foto no existe');
-    if (usuario.rol !== Rol.ADMIN && foto.subidoPorId !== usuario.id) {
+    if (
+      usuario.rol !== Rol.ADMIN &&
+      usuario.rol !== Rol.SUPERVISOR &&
+      foto.subidoPorId !== usuario.id
+    ) {
       throw new ForbiddenException(
-        'Solo quien subió la foto o un administrador puede cambiarla',
+        'Solo quien subió la foto, un supervisor o un administrador puede cambiarla',
       );
     }
     return foto;

@@ -222,7 +222,7 @@ export class VisitasController {
     await this.visitas.descargarZip(id, usuario, res);
   }
 
-  @Roles(Rol.ADMIN)
+  @Roles(Rol.ADMIN, Rol.SUPERVISOR)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   eliminar(

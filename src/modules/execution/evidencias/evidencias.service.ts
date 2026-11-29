@@ -181,7 +181,7 @@ export class EvidenciasService {
     usuario: UsuarioAutenticado,
   ): Promise<void> {
     const informe =
-      usuario.rol === Rol.ADMIN
+      usuario.rol === Rol.ADMIN || usuario.rol === Rol.SUPERVISOR
         ? await this.informes.buscarParaVer(informeId, usuario)
         : await this.informes.buscarParaEditar(informeId, usuario);
     const evidencia = await this.buscarPropia(informe.id, evidenciaId, usuario);
@@ -354,9 +354,13 @@ export class EvidenciasService {
       ocultaEn: IsNull(),
     });
     if (!evidencia) throw new NotFoundException('La foto no existe');
-    if (usuario.rol !== Rol.ADMIN && evidencia.subidoPorId !== usuario.id) {
+    if (
+      usuario.rol !== Rol.ADMIN &&
+      usuario.rol !== Rol.SUPERVISOR &&
+      evidencia.subidoPorId !== usuario.id
+    ) {
       throw new ForbiddenException(
-        'Solo quien subió la foto o un administrador puede cambiarla',
+        'Solo quien subió la foto, un supervisor o un administrador puede cambiarla',
       );
     }
     return evidencia;

@@ -1,5 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { UsuariosModule } from '../core/usuarios/usuarios.module.js';
+import { AsistenciaExcelService } from './asistencia/asistencia-excel.service.js';
+import { AsistenciaController } from './asistencia/asistencia.controller.js';
+import { AsistenciaService } from './asistencia/asistencia.service.js';
+import { Asistencia } from './asistencia/entities/asistencia.entity.js';
+import { CambioAsistencia } from './asistencia/entities/cambio-asistencia.entity.js';
+import { Feriado } from './asistencia/entities/feriado.entity.js';
 import { PagoFijoMovimiento } from './entities/pago-fijo-movimiento.entity.js';
 import { PagoFijo } from './entities/pago-fijo.entity.js';
 import { Prestamo } from './entities/prestamo.entity.js';
@@ -27,15 +34,21 @@ import { TareoService } from './tareo.service.js';
       Prestamo,
       PagoFijo,
       PagoFijoMovimiento,
+      Asistencia,
+      CambioAsistencia,
+      Feriado,
     ]),
+    UsuariosModule,
   ],
-  controllers: [RrhhController],
+  controllers: [RrhhController, AsistenciaController],
   providers: [
     PersonalService,
     TareoService,
     TareoExcelService,
     PrestamosService,
     SueldosFijosService,
+    AsistenciaService,
+    AsistenciaExcelService,
   ],
   exports: [PersonalService, TareoService],
 })

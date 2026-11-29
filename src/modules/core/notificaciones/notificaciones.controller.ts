@@ -8,10 +8,13 @@ import {
 } from '@nestjs/common';
 import type { UsuarioAutenticado } from '../../../core/auth/types/usuario-autenticado.js';
 import { CurrentUser } from '../../../core/decorators/current-user.decorator.js';
+import { Roles } from '../../../core/decorators/roles.decorator.js';
+import { TODOS_LOS_ROLES } from '../../../shared/enums/rol.enum.js';
 import { idSchema } from '../../../shared/validation/id.schema.js';
 import { NotificacionesService } from './notificaciones.service.js';
 
 /** Los avisos del usuario que hace la petición; cualquier rol con sesión. */
+@Roles(...TODOS_LOS_ROLES)
 @Controller('notificaciones')
 export class NotificacionesController {
   constructor(private readonly notificaciones: NotificacionesService) {}

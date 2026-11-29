@@ -17,6 +17,8 @@ const usuario = z
     'Usa de 3 a 60 letras, números, punto, guion o guion bajo',
   );
 const password = z.string().min(8, 'Mínimo 8 caracteres').max(72);
+/** Ficha de personal con la que marca asistencia (null = ninguna). */
+const trabajadorId = z.uuid('La ficha no es válida').nullable();
 
 export const crearUsuarioSchema = z.object({
   nombre,
@@ -24,6 +26,7 @@ export const crearUsuarioSchema = z.object({
   password,
   rol: z.enum(Rol),
   permisos: permisos.optional(),
+  trabajadorId: trabajadorId.optional(),
 });
 export type CrearUsuarioDto = z.infer<typeof crearUsuarioSchema>;
 
@@ -34,6 +37,7 @@ export const actualizarUsuarioSchema = z
     rol: z.enum(Rol),
     activo: z.boolean(),
     permisos,
+    trabajadorId,
   })
   .partial();
 export type ActualizarUsuarioDto = z.infer<typeof actualizarUsuarioSchema>;
