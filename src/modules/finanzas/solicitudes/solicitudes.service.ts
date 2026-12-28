@@ -9,9 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  Between,
   Brackets,
-  type FindOptionsWhere,
   ILike,
   In,
   Repository,
@@ -55,6 +53,14 @@ import {
 } from './entities/solicitud-dinero.entity.js';
 
 const SEGUNDOS_SUBIDA = 15 * 60;
+
+/** Minúsculas y sin tildes, para buscar «viaticos» y encontrar «Viáticos». */
+const normalizar = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 
 /** «SD-0007» */
 export const codigoSolicitud = (n: number) =>
@@ -131,35 +137,64 @@ export class SolicitudesService {
 
   async listar(filtros: FiltrosSolicitudDto, usuario: UsuarioAutenticado) {
     const todas = await this.veTodas(usuario);
-    const base: FindOptionsWhere<SolicitudDinero> = {};
     const vista = filtros.vista ?? (todas ? 'TODAS' : 'MIAS');
-    if (vista === 'MIAS' || !todas) base.solicitanteId = usuario.id;
-    if (vista === 'POR_APROBAR') base.estado = EstadoSolicitud.PENDIENTE;
-    if (vista === 'POR_ABONAR') base.estado = EstadoSolicitud.APROBADA;
+    const qb = this.solicitudes
+      .createQueryBuilder('s')
+      .leftJoinAndSelect('s.solicitante', 'solicitante')
+      .leftJoinAndSelect('s.sitio', 'sitio')
+      .leftJoinAndSelect('s.trabajo', 'trabajo')
+      .leftJoinAndSelect('trabajo.orden', 'orden');
+    if (vista === 'MIAS' || !todas)
+      qb.andWhere('s.solicitanteId = :yo', { yo: usuario.id });
+    if (vista === 'POR_APROBAR')
+      qb.andWhere('s.estado = :vp', { vp: EstadoSolicitud.PENDIENTE });
+    if (vista === 'POR_ABONAR')
+      qb.andWhere('s.estado = :vp', { vp: EstadoSolicitud.APROBADA });
     // Adelantos ya abonados que aún no se rinden con sus boletas.
-    if (vista === 'POR_RENDIR') base.estado = EstadoSolicitud.ABONADA;
-    if (filtros.estado) base.estado = filtros.estado;
+    if (vista === 'POR_RENDIR')
+      qb.andWhere('s.estado = :vp', { vp: EstadoSolicitud.ABONADA });
+    if (filtros.estado)
+      qb.andWhere('s.estado = :estado', { estado: filtros.estado });
+    if (filtros.tipo) qb.andWhere('s.tipo = :tipo', { tipo: filtros.tipo });
     if (filtros.mes) {
       const [a, m] = filtros.mes.split('-').map(Number);
       const fin = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
-      base.fecha = Between(`${filtros.mes}-01`, fin);
+      qb.andWhere('s.fecha BETWEEN :mesIni AND :mesFin', {
+        mesIni: `${filtros.mes}-01`,
+        mesFin: fin,
+      });
     }
-    const q = filtros.q ? `%${escaparLike(filtros.q)}%` : null;
-    const where = q
-      ? [
-          { ...base, beneficiario: ILike(q) },
-          { ...base, documento: ILike(q) },
-          { ...base, concepto: ILike(q) },
-          { ...base, centroCosto: ILike(q) },
-          { ...base, sitio: { codigo: ILike(q) } },
-        ]
-      : base;
-    const filas = await this.solicitudes.find({
-      where,
-      relations: { solicitante: true, sitio: true, trabajo: { orden: true } },
-      order: { numero: 'DESC' },
-      take: 500,
-    });
+    if (filtros.desde) qb.andWhere('s.fecha >= :desde', { desde: filtros.desde });
+    if (filtros.hasta) qb.andWhere('s.fecha <= :hasta', { hasta: filtros.hasta });
+    if (filtros.q) {
+      // Sin tildes ni mayúsculas, por palabras: «viaticos lima» encuentra «Viáticos instalación Lima».
+      const sinTildes = (c: string) =>
+        `translate(lower(${c}), 'áéíóúüñ', 'aeiouun')`;
+      const campos = [
+        's.beneficiario',
+        's.documento',
+        's.concepto',
+        's.centroCosto',
+        'sitio.codigo',
+        'sitio.nombre',
+        'solicitante.nombre',
+        "('SD-' || lpad(s.numero::text, 4, '0'))",
+      ];
+      normalizar(filtros.q)
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((palabra, i) => {
+          qb.andWhere(
+            new Brackets((w) => {
+              for (const c of campos)
+                w.orWhere(`${sinTildes(c)} LIKE :p${i}`, {
+                  [`p${i}`]: `%${escaparLike(palabra)}%`,
+                });
+            }),
+          );
+        });
+    }
+    const filas = await qb.orderBy('s.numero', 'DESC').take(500).getMany();
     return filas.map((s) => this.resumen(s));
   }
 

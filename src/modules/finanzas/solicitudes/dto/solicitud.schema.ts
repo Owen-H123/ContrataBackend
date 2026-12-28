@@ -90,7 +90,11 @@ export const filtrosSolicitudSchema = z.object({
     .enum(['MIAS', 'POR_APROBAR', 'POR_ABONAR', 'POR_RENDIR', 'TODAS'])
     .optional(),
   estado: z.enum(EstadoSolicitud).optional(),
+  tipo: z.enum(TipoSolicitud).optional(),
   q: z.string().trim().min(1).max(60).optional(),
+  /** Rango de fechas de la solicitud, «AAAA-MM-DD». */
+  desde: z.iso.date().optional(),
+  hasta: z.iso.date().optional(),
   mes: z
     .string()
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
